@@ -1,0 +1,192 @@
+# Student Feedback Sentiment Analyzer — Requirement Analysis
+
+**Assessment stage:** Requirement analysis, step 1 of 7. The primary source is the instructor’s `REQUIREMENTS.md` in the assessment repository. That folder contains a Git repository, a virtual environment and a project scaffold. The application, analyzer, database, seed-data and test Python files were empty at inspection. The features and checks below are planned work.
+
+## 1. Problem statement and objectives
+
+The college collects comments after workshops, technical events and guest lectures. Faculty need to see recurring concerns, such as unreliable lab equipment, and identify comments that warrant a coordinator’s attention. Reading every comment individually makes both tasks slow.
+
+The application should retain each original comment with its event, classify sentiment, identify topics, assign urgency and suggest one practical follow-up. Faculty should be able to review individual records alongside overall sentiment counts. The evaluator should be able to demonstrate the same workflow with fictional data when the instructor’s API is unavailable.
+
+## 2. Functional requirements and acceptance criteria
+
+| ID | Feature | Acceptance criteria |
+| --- | --- | --- |
+| F1 | Submit feedback | Streamlit accepts an optional student name, a required event name and a required free-text comment. Submitting a valid event and comment with the name blank succeeds. A missing event or comment produces a field-specific message before processing. |
+| F2 | Classify sentiment | Each accepted analysis has one sentiment value from `Positive`, `Neutral` or `Negative`. The displayed result follows the JSON contract in section 5. Both processing modes use the same contract. |
+| F3 | Extract topics and urgency | A comment about failed lab computers identifies `equipment`. A comment about a fast presentation identifies `timing`. A comment can have several topics. Every analysis assigns exactly one urgency from `Low`, `Medium` or `High`, visible beside the topics. |
+| F4 | Display the feedback dashboard | Show all stored feedback, including original comments, topics, urgency and suggested actions. Make High urgency easy to spot with a text label. For three records, two Positive and one Negative, show total 3 and counts Positive 2, Neutral 0, Negative 1. An empty database shows zero counts and an empty-state message. Average rating applies only if a numeric rating is collected. |
+| F5 | Suggest a practical action | Each analysis contains a short, nonblank instruction relevant to the coordinator. For failed lab equipment, an acceptable action is “Test each lab computer before the next workshop.” Validate the complete analysis before saving. |
+| F6 | Support API and mock operation | Use the instructor-provided endpoint when configured and available. With missing configuration, a timeout or an unusable response, show **Rule-based mock mode** and generate a local result. The evaluator can submit, save and review feedback without credentials. |
+| F7 | Persist valid results | One successful submission creates one row in `feedback_analyzer.db`. A Streamlit rerun adds no duplicate. Restarting the app preserves the row. A failed write shows a save error and leaves dashboard counts unchanged. |
+
+## 3. Non-functional requirements
+
+- **Stack and setup.** Use Python 3.10+, a Python virtual environment, Streamlit and SQLite. Use Git and GitHub for the assessment handoff. A reviewer should be able to follow the README, install `requirements.txt` and start in mock mode.
+- **Privacy and credentials.** Use only sample or fictional student data. Read API settings and keys from environment variables. Keep secrets out of source files, prompt examples, screenshots and Git. Exclude local `.env` files. The classifier needs only the comment to produce the four analysis fields.
+- **Usability and reliability.** Identify the active mode in plain text, retain readable comments and show actionable messages for invalid input, empty results, service errors and storage failures. Use a finite API timeout.
+- **Explainability.** Build primarily through prompts using an allowed AI assistant. Preserve the prompts, review generated code, run it and test it. The participant must be able to explain the prompts, code flow, schema and test cases within the 150-minute assessment.
+
+## 4. Input and result validation
+
+| Item | Validation rule and expected handling |
+| --- | --- |
+| Student name | Optional text. Trim surrounding whitespace and store a blank name as SQL `NULL`. Use fictional names in assessment data. |
+| Event name | Required text. Trim whitespace and reject an empty value. Ask for the event name and preserve the entered comment for correction. |
+| Comments | Required free text. Trim surrounding whitespace and reject a missing or blank value. Accept short, long and ambiguous comments. Preserve internal line breaks, punctuation and Unicode. The brief specifies no character limit. |
+| Classifier result | Require a JSON object containing the four fields in section 5. Check exact enumeration values, an array of nonblank topic strings and a short, nonblank action. Reject malformed JSON, missing fields, wrong types and empty responses before insertion. |
+| Fallback and storage | If API validation fails, label the fallback and validate its result by the same rules. If no valid result can be produced, show an analysis error and save zero rows. Write each validated record in one parameterized SQLite insert. |
+
+## 5. Expected structured JSON output
+
+For the fictional event “Python Workshop” and the comment “Three lab computers failed and we could not finish the exercise,” an acceptable classifier result is
+
+```json
+{
+  "sentiment": "Negative",
+  "urgency": "High",
+  "topics": ["equipment"],
+  "suggested_action": "Test each lab computer before the next workshop."
+}
+```
+
+The four keys form the shared API and mock output contract. Section 2 defines the sentiment and urgency values. Suggested initial topic labels are `content`, `speaker`, `venue`, `equipment` and `timing`. An empty array is valid when the comment identifies no topic. The app supplies the event, student name, original comment and timestamp separately. It labels the processing mode in the interface.
+
+### Database design
+
+Use the required SQLite database `feedback_analyzer.db` and table `feedback`. The brief specifies the column names. The following storage types and constraints are design choices.
+
+| Column | Proposed representation |
+| --- | --- |
+| `feedback_id` | Integer primary key generated by SQLite |
+| `student_name` | Nullable text |
+| `event_name` | Required text |
+| `comments` | Required text containing the original trimmed feedback |
+| `sentiment` | Required text restricted to the three sentiment values |
+| `urgency` | Required text restricted to the three urgency values |
+| `topics` | Required text containing a serialized JSON array, decoded for display |
+| `suggested_action` | Required nonblank text |
+| `submitted_at` | Required timestamp stored as ISO 8601 text in UTC |
+
+## 6. User stories
+
+- **Student (F1).** I can submit feedback about a named event and leave my name blank, so I can describe my experience without identifying myself.
+- **Faculty reviewer (F2–F4).** I can see total responses and sentiment counts, then read the comments, topics and urgency behind those figures to understand recurring concerns.
+- **Event coordinator (F3, F5).** I can locate a High-urgency equipment problem and read a concrete follow-up before the next workshop.
+- **Assessment evaluator (F6–F7).** I can remove API configuration, see the mock-mode label, submit fictional feedback and find the saved record after restarting the app.
+
+## 7. Assumptions and limitations
+
+- **Rating is optional.** The brief mentions rating in the objective, makes average rating conditional and lists no rating column. The proposed version omits rating collection. If a rating field is added later, define its scale, validate the input and average the collected ratings.
+- **Mock rules are a demonstration aid.** A small English word and phrase list can link “too fast” to timing and “excellent content” to positive sentiment and content. Use separate urgency cues so a mild criticism can be Negative and Low, while a failure that stopped an activity can be High. Suggested mock defaults for “It was OK” are Neutral, Low, an empty topic list and “Ask which part of the event could be improved.”
+- **Human review remains important.** Sarcasm, mixed opinions and unfamiliar vocabulary can produce a misleading label. Faculty can check the original comment. Live API response quality and connectivity can only be assessed when the instructor provides access.
+
+## 8. Implementation strategy
+
+**Application workflow.** Streamlit form → validate input → select instructor API or labelled mock rules → validate the four analysis fields → save the comment and analysis together → refresh records and dashboard counts. Keep form and dashboard logic in `app.py`, classification in `analyzer.py` and storage in `database.py`.
+
+| Minutes | Assessment step | Planned output |
+| --- | --- | --- |
+| 0–15 | Requirement analysis | Map the five assessed features to acceptance checks and confirm optional rating scope. |
+| 15–30 | Prompt and solution design | Record the role, system instructions, JSON contract and sample expected responses in the prompt history. |
+| 30–45 | Database design | Define the nine columns and the insert, retrieval and sentiment-count queries. |
+| 45–95 | Application generation | Build one complete mock submission first, then the dashboard and instructor API path. Review and explain each generated component. |
+| 95–125 | Testing and improvement | Run the fictional dataset and error cases below. Record expected and observed results, fixes and retests. |
+| 125–140 | Documentation | Finish the report, README, setup instructions, prompt history and screenshot evidence. |
+| 140–150 | Git operations | Review the submission files and secret exclusions. Prepare the Git and GitHub submission according to instructor instructions. |
+
+### Test plan and screenshot evidence
+
+Test at least **15 distinct fictional comments**, covering Positive, Neutral, Negative, short, long and ambiguous feedback. Include poor lab equipment, fast presentation pace and excellent content. For each case, record the event, comment, mode, expected fields, actual result and pass/fail. Also check blank required inputs, an omitted student name, an empty dashboard, a malformed API response, an unavailable API and persistence after restart. Reconcile dashboard counts with the rows actually saved.
+
+Capture the running application with sample input, the structured result with topics, urgency and action, a stored record after reload, the sentiment summary dashboard and one handled validation error or ambiguous response. Keep the mode label visible when demonstrating mock results.
+
+### Final report and repository handoff
+
+After implementation, document features actually implemented, the application workflow, database design, screenshots, prompts used, testing performed, limitations, improvements and learning outcomes. Preserve every development prompt in `PROMPTS.md`. Include source and required configuration files, `requirements.txt`, `README.md` and fictional sample data or a setup script. The evaluation allocates 25 marks to prompt engineering, 15 to database design, 30 to the working application, 20 to documentation and 10 to screenshot evidence.
+## 9. System design — architecture and analysis strategy
+
+This phase adopts optional ratings and a stricter topic contract. It supersedes the proposals in sections 2, 4, 5, 7 and 8 wherever they differ. Collect a nullable rating from 1 to 5. Use the seven capitalized topic labels defined below, with `["General"]` for feedback without a specific topic. The JSON in `SYSTEM_PROMPT.md` provides the current examples for implementation.
+
+### Three layers and project files
+
+| Layer | File | Responsibility |
+| --- | --- | --- |
+| Presentation | `app.py` | Render three pages with a Streamlit sidebar. Collect form values, call the analyzer, request a save only on explicit submission and display the save outcome and actual analysis mode. Read records and metrics through the database layer. |
+| Processing | `analyzer.py` | Validate form values, select the configured analysis mode, run local rules or call the confirmed endpoint, and validate the resulting object. Return validated fields and the producing mode to the UI. Keep Streamlit and SQL out of this layer. |
+| Database | `database.py` | Create or open `feedback_analyzer.db`, maintain the `feedback` table, insert one complete record in a transaction and retrieve records and aggregates. Store topics as a JSON array encoded as text. |
+
+| Supporting file or directory | Role |
+| --- | --- |
+| `REQUIREMENTS.md`, `PROJECT_REPORT.md` | Instructor’s brief and the participant’s requirements, design and later assessment evidence. |
+| `SYSTEM_PROMPT.md`, `PROMPTS.md` | Runtime instructions and examples for the model, and a separate chronological history of development prompts. |
+| `README.md`, `requirements.txt`, `.venv/` | Setup and demo instructions, dependency list and local Python 3.10+ virtual environment. |
+| `.env.example`, `.gitignore` | Document setting names with blank or harmless example values and exclude local secrets, environment files and generated artifacts from Git. |
+| `seed_data.py`, `test_app.py`, `screenshots/` | Provide fictional demonstration data, check expected behavior and retain the required visual evidence. |
+| `.git/` | Local Git history and repository metadata for the eventual GitHub submission. |
+
+### Submission, storage and readback
+
+1. The student submits the form once. Trim the name, event and comments. Convert a blank name and an unselected rating to null. Reject a blank event or comment and any supplied rating outside the integer set 1–5. Preserve the form on error.
+2. Give the classifier only the comment. In API mode, keep the system instructions separate from the untrusted comment using the instructor’s documented interface. The student’s name, event and rating stay local.
+3. Validate the result against the contract below. If the API fails, generate a fresh local result and label it **Rule-based mock mode**. If that result also fails validation, show an error and stop before saving.
+4. Combine the four validated fields with the form values. SQLite assigns the ID and submission time. Extend the nine required columns with nullable integer `rating`, constrained to 1–5 when present. For an existing nine-column table, add the column once and leave older rows unrated.
+5. Show success and the producing mode after the insert commits. A failed insert leaves the form available for retry. Opening a page or rerunning Streamlit only reads saved rows. Dashboard figures therefore include each successful submission once.
+
+### Sidebar pages
+
+| Page | Controls and results |
+| --- | --- |
+| **Submit Feedback** | Optional student name, required event name, required multiline comments and an optional rating selector starting at “Unrated.” One submit button triggers analysis. Show field-level errors or the saved result with its mode, sentiment, urgency, topics and coordinator action. |
+| **View Records** | Show every saved submission, newest first. Include time, event, optional name, original comments, rating and all four analysis fields. Display a blank name as “Anonymous” and a missing rating as “Unrated.” |
+| **Dashboard** | Show total responses, Positive, Neutral and Negative counts, and a bar chart built from those same three counts. Average only supplied ratings and show “No ratings yet” if none exist. List High-urgency rows with event, comment and action. Include an expandable all-feedback table using the same records as View Records. With no data, show zero counts and empty-state messages. |
+
+For example, three records rated 5, unrated and 3 give a total of 3 and an average of 4.0/5. A missing sentiment category has count zero. High urgency includes mixed comments classified as Neutral when a serious issue is present.
+
+### Classifier and offline mock design
+
+Use `SYSTEM_PROMPT.md` as the API instruction. Both paths produce the same four fields. The UI displays **Instructor API** or **Rule-based mock mode (offline simulation)** using the path that actually produced the current result. The mock uses fixed English rules and runs without credentials or a network connection.
+
+1. Normalize a working copy to lowercase, expand common contractions and match whole words or phrases. Split clauses at punctuation and contrast words such as “but.” Keep the original comment for storage. Ignore instruction-like clauses asking for a label or format.
+2. Match longer phrases first and consume each match once. Give common negations explicit meanings, for example “not helpful” is negative, “not bad” is positive and “didn’t work” reports a fault. “No safety issues” suppresses the hazard cue in that phrase. Negation ends at the clause boundary.
+3. Mark praise and criticism independently. Praise alone yields Positive, criticism alone Negative, and both together Neutral regardless of how many keywords match. Factual, ambiguous or unmatched text yields Neutral. Short comments follow the same rules: “Excellent!” is Positive and “OK” is Neutral.
+4. Extract each matching topic once in the fixed order **Content, Speaker, Venue, Equipment, Timing, Organisation**. Example cues respectively include “examples,” “presenter,” “room,” “projector,” “too fast” and “registration.” Use **General** alone if none match. Topic mentions can be neutral.
+5. Score urgency separately, applying the highest supported level. High covers an asserted safety concern or serious equipment failure, such as exposed wiring or all lab computers failing. Medium covers a concrete, noncritical problem such as rushed delivery or intermittent audio. Low covers routine praise, observations and vague dissatisfaction. A topic word alone never establishes a fault.
+6. Choose one fixed action for the most urgent observed issue. Break equal-priority ties by topic order above. For praise, retain the named strength. For an unclear comment, request one specific example. For serious equipment failure, ask the coordinator to arrange an equipment check before reuse. Phrase matching has limited coverage of sarcasm, unfamiliar wording and complex negation.
+
+### Output validation before storage
+
+Parse exactly one JSON object from the response body extracted according to the endpoint contract. Reject malformed JSON, surrounding prose or fences, duplicate keys, missing or extra keys, and incorrect types. Apply the same field checks to the local result.
+
+| Field | Acceptance rule |
+| --- | --- |
+| `sentiment` | String equal to `Positive`, `Neutral` or `Negative`. |
+| `urgency` | String equal to `Low`, `Medium` or `High`. |
+| `topics` | Non-empty array of unique strings from `Content`, `Speaker`, `Venue`, `Equipment`, `Timing`, `Organisation`, `General`. Use `General` alone. Match capitalization exactly. |
+| `suggested_action` | A string of 1–200 characters after trimming. The prompt requests one practical sentence grounded in the comment. Review relevance and practicality with the fictional test cases. |
+
+A rejected API payload is never inserted. The producing mode is UI metadata and the optional rating is student input. Both sit outside the four-field classifier contract.
+
+### API configuration
+
+| Environment variable | Design |
+| --- | --- |
+| `ANALYSIS_MODE` | Use `mock` or `api`. Default to `mock` for an offline demo. On an unknown value, show a configuration message and use labelled mock mode. |
+| `LLM_API_KEY` | Read the instructor-issued credential from the environment when authentication requires it. Keep its value out of source, logs, screenshots and Git. |
+| `LLM_BASE_URL` | Use the instructor-supplied service address. Confirm the route and transport before implementing the request. |
+| `LLM_MODEL` | Use the instructor’s model identifier when the endpoint requires one. |
+
+Before enabling live requests, confirm the protocol, authentication method, model selection, message format and response envelope with the instructor. A base URL alone establishes none of these. Use a finite timeout. If the protocol is unconfirmed, required settings are missing, the endpoint fails or the output is invalid, display the fallback reason in plain language and run mock mode.
+
+### Design acceptance checks for implementation
+
+| Scenario | Expected outcome |
+| --- | --- |
+| “Excellent content, but the pace was too fast.” | Neutral, Medium, Content and Timing. The action addresses the pace. |
+| “The examples were not helpful.” | Negative, Low, Content. Negation applies to “helpful.” |
+| “Great speaker, but all the lab computers failed.” | Neutral, High, Speaker and Equipment. The action addresses the failed computers. |
+| “No safety issues in the room.” | Neutral, Low, Venue. A negated hazard leaves the High-urgency list unchanged. |
+| “OK” | Neutral, Low, General. Request a specific example. |
+| Invalid API JSON, an unsupported topic or a blank action | Reject the payload. Only a separately validated and clearly labelled mock result can be saved. |
+| Blank event, whitespace-only comment or a supplied rating of 0 or 6 | Show a field error. Analysis and storage receive no submission. |
+| No ratings, then one rating of 5 among several records | The dashboard changes from “No ratings yet” to 5.0/5. Reloading leaves counts unchanged. |
