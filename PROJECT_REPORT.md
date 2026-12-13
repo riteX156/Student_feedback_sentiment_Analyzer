@@ -240,3 +240,52 @@ The project’s virtual environment ran the checks with Python 3.14.3 and SQLite
 | Direct SQLite constraints | All 12 invalid direct updates raised `sqlite3.IntegrityError`. Reading the records afterward returned their original values. |
 | Existing nine-column table | Two initializations added one rating column. Every original field in the sample row retained its value and its rating was NULL. |
 | Storage error | An unavailable directory raised `sqlite3.OperationalError` with “unable to open database file.” The temporary files were removed after the connections closed. |
+
+## 11. Implemented feedback analysis layer
+
+`analyzer.py` now provides two analysis modes for one fictional student comment. Both return a dictionary with exactly four fields. In “Great presenter, but all the lab computers failed,” the praise and criticism produce **Neutral** sentiment, the equipment failure produces **High** urgency, the topics are **Speaker** and **Equipment**, and the action recommends checking equipment before reuse.
+
+| Public function | Purpose |
+| --- | --- |
+| `validate_inputs(event_name, comments, student_name=None, rating=None)` | Returns trimmed form values. The event and comment must contain text. A blank name becomes `None`. A supplied rating must be an integer from 1 through 5. The assessment sets no upper length limit on comments. |
+| `get_analysis_mode(mode=None)` | Resolves an explicit mode or the environment setting. The UI can display `MODE_LABELS[mode]` alongside each result. The default label is **Rule-based mock mode (offline simulation)**. |
+| `analyze_feedback(comments, *, mode=None)` | Validates one comment, invokes the selected classifier and returns the four validated fields. The optional argument enables an explicit per-request mode choice, including a manual retry in mock mode. The function never writes to SQLite. |
+| `validate_analysis(result)` | Accepts a Python dictionary or a JSON string. Rejects malformed JSON, repeated JSON keys, missing or extra fields, wrong types and invalid labels. Topics must be a non-empty list of unique allowed labels. General must appear alone. The trimmed action must contain 1–200 characters. |
+
+For a submission, first call `validate_inputs`, pass its cleaned comment to `analyze_feedback`, then pass the form and analysis dictionaries to `database.add_feedback(**form, **analysis)` only after both validations succeed. The future Streamlit page can catch `ValueError` for invalid input or configuration and `RuntimeError` for API failures, show the message and leave the submission unsaved.
+
+### Rule-based mock mode
+
+1. Normalize case, apostrophes and whitespace on a working copy. Split the comment into clauses so praise for one aspect can coexist with criticism of another. Common instruction-like clauses are skipped.
+2. Match whole English words and phrases against topic, praise, criticism and problem lists. Local negation handles phrases such as “not good,” “not bad” and “no safety issues.” Collect every detected topic in the assessment’s order. Use General when no specific topic matches.
+3. Count the presence of praise and criticism. Both together produce Neutral, even when one side is stronger. Either one alone gives Positive or Negative. An unrecognized or factual comment is Neutral.
+4. Assign urgency from the reported issue. A reported hazard or equipment failure gets High. A noncritical equipment problem or excessive pace gets Medium. Routine remarks and unclear feedback get Low. Select a practical action associated with the strongest issue. If no clear issue or praise is present, ask for a specific observation.
+
+### Instructor API configuration and error handling
+
+This implementation supersedes the automatic fallback proposed in the early design. Mock is the default. Selecting **api** explicitly chooses the OpenAI-compatible Chat Completions adapter. Select it only after the instructor confirms this protocol, base URL and model. The code never probes an unknown service to guess its protocol.
+
+| Setting | Meaning |
+| --- | --- |
+| `ANALYSIS_MODE` | `mock` for the offline rules or `api` for the confirmed adapter. An unknown value raises a configuration error. |
+| `LLM_BASE_URL` | Instructor-provided API prefix. The adapter appends `/chat/completions` once to the supplied prefix. |
+| `LLM_MODEL` | Instructor-provided model identifier, required in API mode. |
+| `LLM_API_KEY` | Bearer credential for a service that requires authentication. A blank value omits the authentication header. |
+
+Use environment variables or copy `.env.example` to a local `.env`. Existing environment variables take precedence. Only the comment is sent as user data. The contents of `SYSTEM_PROMPT.md` travel separately as the system message. The adapter expects text at `choices[0].message.content` and validates the returned JSON. It uses a five-second connection timeout and a twenty-second read timeout. Authentication errors, connection failures, unexpected responses and invalid analysis stop that request. The caller may explicitly select mock mode for another attempt. [Chat Completions API reference](https://platform.openai.com/docs/api-reference/chat/create)
+
+### Tests and limitations
+
+The project’s virtual environment ran the full pytest suite. **88 tests passed in 1.57 seconds**, including the 20 existing database tests. The suite exercised more than 15 fictional comments, mixed sentiment, negation, long and short inputs, multiple topics, independent urgency, strict JSON validation and insertion of a validated result into a temporary database. Simulated HTTP responses tested message separation, successful parsing, timeouts, connection failure, denied access and invalid responses. Live instructor endpoint connectivity remains unverified.
+
+A manual check of “Poor organisation and a great venue” exposed a recommendation aimed at the praised topic. The revised clause rules direct the action to coordination, and a regression test covers the case. The mock still has limited English vocabulary and can miss sarcasm, indirect references, unusual wording and complex negation. Schema validation checks structure. Human review of the original comment remains necessary to assess whether a recommendation fits.
+
+### Manual verification in PowerShell
+
+Run these commands from the project directory. The sample analysis prints its mode label and result and performs no database writes.
+
+```powershell
+$env:ANALYSIS_MODE = 'mock'
+.\.venv\Scripts\python.exe -B -c "import analyzer as a; print(a.MODE_LABELS[a.get_analysis_mode()]); print(a.analyze_feedback('Excellent content, but the lab computers failed.'))"
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider
+```
