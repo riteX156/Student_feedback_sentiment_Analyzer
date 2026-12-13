@@ -171,3 +171,186 @@ Do not commit or push changes to GitHub.
 
 
 After completing the task, summarise your design decisions and list all files created or modified.
+
+## Codex Prompt 3 - Database Design and Implementation
+
+Act as a senior Python developer and SQLite database engineer.
+
+
+
+Read REQUIREMENTS.md, SYSTEM_PROMPT.md, PROJECT_REPORT.md and PROMPTS.md from my Student Feedback Sentiment Analyzer project.
+
+
+
+Implement the database layer in database.py according to the original assessment requirements.
+
+## 1. DATABASE REQUIREMENTS
+
+Database name: feedback_analyzer.db
+
+
+
+Table name: feedback
+
+
+
+Required columns:
+
+- feedback_id: INTEGER PRIMARY KEY AUTOINCREMENT
+- student_name: TEXT, optional
+- event_name: TEXT NOT NULL
+- comments: TEXT NOT NULL
+- sentiment: TEXT NOT NULL
+- urgency: TEXT NOT NULL
+- topics: TEXT NOT NULL
+- suggested_action: TEXT NOT NULL
+- submitted_at: TEXT with automatically generated timestamp
+
+Also include an optional nullable INTEGER rating column, with valid ratings between 1 and 5.
+
+
+
+Use CHECK constraints to restrict sentiment to Positive, Neutral or Negative and urgency to Low, Medium or High.
+
+
+
+Reject empty or whitespace-only required text fields.
+
+
+
+Store topics as JSON text and decode them when needed.
+
+## 2. DATABASE FUNCTIONS
+
+Implement the following simple Python functions:
+
+- create_table(): Create the database and table automatically if they do not exist.
+- add_feedback(): Insert validated feedback and return the newly created record ID.
+- get_all_feedback(): Retrieve all stored feedback, newest first.
+- get_total_feedback(): Return the total number of feedback records.
+- get_sentiment_summary(): Return Positive, Neutral and Negative counts, including zero counts.
+- get_average_rating(): Calculate the average of available ratings. Return None when no ratings exist.
+- get_high_urgency_feedback(): Retrieve feedback classified as High urgency.
+
+Use clear function parameters and consistent return types that can easily be used by the Streamlit application.
+
+## 3. SECURITY AND RELIABILITY
+
+- Use Python's built-in sqlite3 module.
+- Use parameterized SQL queries to prevent SQL injection.
+- Properly close database connections after every operation.
+- Validate data before insertion.
+- Handle database errors clearly without silently ignoring them.
+- Do not overwrite or delete existing feedback records.
+- Define the database path as a module-level constant that can be overridden during automated testing.
+- Keep the database file inside the project directory.
+
+## 4. CODE QUALITY
+
+- Keep the implementation beginner-friendly.
+- Avoid unnecessary classes and complicated architecture.
+- Use understandable variable names.
+- Add short docstrings and comments explaining important operations.
+- Make the code easy for me to explain during my college viva.
+
+## 5. TESTING
+
+Run database smoke tests using the existing .venv Python interpreter.
+
+
+
+Verify:
+
+- Database and table creation.
+- Correct column names and constraints.
+- Successful insertion and retrieval.
+- Correct sentiment counts.
+- Average rating calculation.
+- High-urgency feedback retrieval.
+- Rejection of invalid sentiment, urgency and rating.
+- Empty database handling.
+
+Use a temporary database for test records so that fictional test records do not accidentally pollute the main database.
+
+
+
+Create the actual project database with an empty feedback table if it does not already exist.
+
+
+
+Report the actual results of the tests you execute.
+
+## 6. DOCUMENTATION
+
+Add the database design, schema, functions and security measures to PROJECT_REPORT.md.
+
+
+
+Append this exact prompt to PROMPTS.md under Codex Prompt 3 - Database Design and Implementation.
+
+
+
+Preserve all previous documentation and prompt history.
+
+
+
+Do not implement analyzer.py or app.py yet.
+
+
+
+Do not commit or push anything to GitHub.
+
+
+
+After completing the task, explain the database functions, report test results and list all files created or modified.
+
+## Database Testing
+
+Act as a software testing engineer.
+
+
+
+Review my existing database.py file for the Student Feedback Sentiment Analyzer project.
+
+
+
+Create automated database tests in test_app.py using pytest.
+
+
+
+Test the following operations:
+
+1. Database creation.
+2. Feedback table creation.
+3. Successful feedback insertion.
+4. Retrieval of stored feedback.
+5. Total feedback count.
+6. Sentiment summary calculation.
+7. Average rating calculation.
+8. High-urgency feedback retrieval.
+9. Rejection of invalid sentiment and urgency.
+10. Empty database handling.
+11. Rejection of invalid ratings.
+12. Feedback submission with an optional student name.
+
+Use a temporary database for testing. Do not modify or delete records from my actual feedback_analyzer.db database.
+
+
+
+Execute the tests using the existing Python virtual environment.
+
+
+
+Fix any genuine database errors and rerun the tests.
+
+
+
+Display the actual test results and explain any failures.
+
+
+
+Append this exact prompt to PROMPTS.md under Database Testing, preserving previous prompts.
+
+
+
+Do not modify app.py or analyzer.py yet.

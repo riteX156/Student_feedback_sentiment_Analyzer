@@ -190,3 +190,53 @@ Before enabling live requests, confirm the protocol, authentication method, mode
 | Invalid API JSON, an unsupported topic or a blank action | Reject the payload. Only a separately validated and clearly labelled mock result can be saved. |
 | Blank event, whitespace-only comment or a supplied rating of 0 or 6 | Show a field error. Analysis and storage receive no submission. |
 | No ratings, then one rating of 5 among several records | The dashboard changes from “No ratings yet” to 5.0/5. Reloading leaves counts unchanged. |
+
+## 10. Database design and implementation
+
+The database layer uses Python’s built-in `sqlite3` module. At application startup, call `create_table()` before saving or reading feedback. The default `DB_PATH` points to `feedback_analyzer.db` beside `database.py`, so changing the working directory does not change the database location. Tests assign a temporary file path to this constant.
+
+### Implemented schema
+
+| Column in `feedback` | SQLite definition and meaning |
+| --- | --- |
+| `feedback_id` | INTEGER PRIMARY KEY AUTOINCREMENT. SQLite assigns the ID on insertion. |
+| `student_name` | Nullable TEXT. A blank name becomes NULL. |
+| `event_name`, `comments` | Required TEXT. Leading and trailing whitespace are trimmed on insertion. Each value must contain non-whitespace text. |
+| `sentiment` | Required TEXT constrained to Positive, Neutral or Negative. |
+| `urgency` | Required TEXT constrained to Low, Medium or High. |
+| `topics` | Required TEXT holding a valid, non-empty JSON array. The insert function checks labels, uniqueness and the General-only rule from section 9. |
+| `suggested_action` | Required TEXT, nonblank and at most 200 characters after trimming. |
+| `submitted_at` | Required TEXT. SQLite generates the UTC date and time with CURRENT_TIMESTAMP to the nearest second. |
+| `rating` | Nullable INTEGER. A supplied rating must be a whole number from 1 through 5. NULL represents an unrated submission. |
+
+### Functions available to Streamlit
+
+| Function | Behavior and return value |
+| --- | --- |
+| `create_table()` | Initializes the file and table and returns `None`. On a nine-column feedback table it adds the optional rating once. Existing rows retain their IDs and receive a NULL rating. |
+| `add_feedback(event_name, comments, sentiment, urgency, topics, suggested_action, student_name=None, rating=None)` | Accepts a Python list of topics, validates the submission, stores topics as JSON text and returns the new integer ID after commit. Keyword arguments make calls from the form easy to read. |
+| `get_all_feedback()` | Returns a list of dictionaries with column names as keys and topics decoded as Python lists. Sorts newest first by timestamp, then by descending ID for submissions in the same second. |
+| `get_total_feedback()` | Returns the number of stored records as an integer. |
+| `get_sentiment_summary()` | Returns a dictionary with Positive, Neutral and Negative as keys, including a zero count for any absent category. |
+| `get_average_rating()` | Returns a float averaged over supplied ratings or `None` when there are no ratings. |
+| `get_high_urgency_feedback()` | Returns only High-urgency records in the same format and order as all feedback. Both record queries return an empty list when there are no matches. |
+
+### Security, integrity and error handling
+
+All submitted values are bound to SQL placeholders. Comments containing apostrophes remain ordinary text. Python validation raises a field-specific `ValueError` before insertion. SQLite also enforces nullability, nonblank required text, label choices, rating range and the JSON array constraint. Topic vocabulary is checked by the Python insert function. A connection belongs to one operation and is closed on every exit. Successful writes commit, failed writes roll back, and SQLite errors propagate to the caller for display by the presentation layer.
+
+Initialization uses a transaction around schema inspection and creation, so two starting sessions cannot both add the rating column. It preserves existing rows. The migration adds only the rating column to an existing table and retains that table’s original constraints.
+
+### Database smoke tests performed
+
+The project’s virtual environment ran the checks with Python 3.14.3 and SQLite 3.50.4. Test records were confined to temporary database files.
+
+| Check executed | Observed result |
+| --- | --- |
+| Fresh schema and empty dashboard | All ten column names, primary key, nullability and timestamp default passed. Record queries returned empty lists, the total and sentiment counts were zero, and the average was `None`. |
+| Four inserts and readback | Returned IDs 1–4. Readback returned IDs 4, 3, 2, 1. The optional name, trimmed text, apostrophe, generated times and decoded topics round-tripped correctly. Reinitialization preserved all four records. |
+| Dashboard calculations | Counts were Positive 2, Neutral 1 and Negative 1. Ratings 5, 1 and 3 plus one unrated record averaged 3.0. High-urgency records had IDs 3 and 2 in that order. |
+| Application validation | All 16 invalid submissions raised `ValueError`, including invalid sentiment, urgency, rating, topics, blank fields and an overlong action. The total remained four. |
+| Direct SQLite constraints | All 12 invalid direct updates raised `sqlite3.IntegrityError`. Reading the records afterward returned their original values. |
+| Existing nine-column table | Two initializations added one rating column. Every original field in the sample row retained its value and its rating was NULL. |
+| Storage error | An unavailable directory raised `sqlite3.OperationalError` with “unable to open database file.” The temporary files were removed after the connections closed. |
