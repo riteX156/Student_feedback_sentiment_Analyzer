@@ -1,3 +1,253 @@
+# Student Feedback Sentiment Analyzer
+
+## 1. Cover page
+
+**AI-Assisted Software Engineering Assessment**  
+Final academic project report · Assessment duration: 150 minutes
+
+| Student detail | To be completed by the student |
+| --- | --- |
+| Student name | [Student name] |
+| University Seat Number (USN) | [USN] |
+| Branch | [Branch] |
+| Semester | [Semester] |
+
+**Technology stack** — Python, Streamlit, SQLite, pandas, pytest, Git and GitHub. An optional instructor API provides a second analysis mode.
+
+## 2. Abstract
+
+Faculty receive free-text feedback after college events. A comment may praise a speaker and also report a problem that needs attention. This project stores the original comment and extracts four fields that a coordinator can review: sentiment, urgency, topics and a suggested action. A Streamlit interface supports submission, record review and a summary dashboard. An offline rule-based simulation makes the workflow reproducible without a model endpoint. All 93 automated tests passed in the final report run. In a separate check of 15 fictional comments, all expected sentiment, urgency and topic combinations matched. These results establish behavior on the assessment examples. General classification accuracy has not been measured.
+
+## 3. Problem statement
+
+The college collects feedback after workshops, technical events and guest lectures. Faculty receive many comments and find it difficult to identify common concerns quickly. The assessment calls for a small application that stores feedback, classifies sentiment, extracts topics and highlights comments that may need attention. The event coordinator also needs a short, practical follow-up for each comment. [Assessment brief](REQUIREMENTS.md)
+
+## 4. Project objectives
+
+- Capture an event and a comment, with an optional student name and rating.
+- Generate a consistent analysis that keeps the student's overall opinion separate from the urgency of a reported issue.
+- Preserve the original feedback in SQLite so faculty can check the evidence behind a label.
+- Summarise responses and recurring topics, display urgent items, and make the demonstration repeatable with fictional data and automated tests.
+
+## 5. Features implemented
+
+| Page | Implemented behavior |
+| --- | --- |
+| **Submit Feedback** | Accepts an optional name, required event and comment, and an optional integer rating of 1–5. A form submission validates the inputs, analyzes the comment, validates the result and saves one row. The receipt shows the generated ID, mode, sentiment, urgency, topics and action. An expander displays the JSON. |
+| **View Records** | Shows saved rows newest first, displays missing names as Anonymous, and supports event, sentiment and urgency filters plus case-insensitive comment search. The CSV download contains the matching rows. |
+| **Dashboard** | Shows total responses, three sentiment counts, High-urgency count and average rating over supplied ratings. A bar chart shows sentiment distribution. A topic table counts mentions, and an urgent-feedback table pairs comments with actions. The empty dashboard displays zero counts and “No ratings yet.” |
+
+The sidebar identifies **Rule-based mock mode (offline simulation)** or **Instructor API**. An API error returns control to the user, who can explicitly select mock mode and resubmit. A Streamlit rerun can redisplay a receipt without inserting a second row.
+
+## 6. Technology stack
+
+| Technology | Role in this project |
+| --- | --- |
+| Python and a virtual environment | Implement form validation, classification, persistence and sample generation. The assessment specifies Python 3.10+. The final tests used Python 3.14.3. |
+| Streamlit and pandas | Streamlit renders the three pages and chart. Pandas prepares tabular views and filtered CSV output. |
+| SQLite and Python’s `sqlite3` | Persist submissions locally and support transactional writes, constraints and retrieval. The verification environment used SQLite 3.50.4. |
+| Requests and python-dotenv | Send requests to a configured instructor endpoint and load local settings from environment variables or a project `.env` file. |
+| pytest and Streamlit AppTest | Exercise validation, analysis, storage, seeding and dashboard behavior using isolated test databases. |
+| Git and GitHub | Git tracks project revisions. GitHub is the assessment’s repository handoff platform. |
+
+Dependency versions and placeholder configuration are provided in the project. [Dependency list](requirements.txt) · [Environment example](.env.example)
+
+## 7. Application architecture and workflow
+
+**Figure 1.** One validated write connects the submission page to the persistent records used by both review pages.
+
+```mermaid
+flowchart TD
+    F["Submit Feedback · app.py"] --> I["Validate form · analyzer.py"]
+    I --> M{"Selected mode"}
+    M -->|Mock| R["Offline phrase rules"]
+    M -->|API| A["Instructor endpoint + SYSTEM_PROMPT.md"]
+    R --> V["Validate four analysis fields"]
+    A --> V
+    V --> W["Insert and commit · database.py"]
+    W --> S[("SQLite · feedback table")]
+    W --> ID["Show saved ID and result"]
+    S --> H["View Records and filtered CSV"]
+    S --> D["Dashboard and urgent items"]
+```
+
+The presentation layer collects input and displays the outcome. The processing layer receives only the comment for classification. The database layer binds the validated form and result values to an insert statement and returns the ID. If validation or analysis fails, the page shows an error before the insert. The dashboard reads one set of saved rows for all its calculations. [Presentation layer](app.py) · [Processing layer](analyzer.py) · [Database layer](database.py)
+
+## 8. Database design
+
+The project stores the `feedback` table in `feedback_analyzer.db` beside `database.py`. Tests override the module-level database path.
+
+| Column | SQLite type | Meaning and constraints |
+| --- | --- | --- |
+| `feedback_id` | INTEGER | PRIMARY KEY AUTOINCREMENT. SQLite generates the identifier. |
+| `student_name` | TEXT | Nullable. Blank names become NULL. |
+| `event_name` | TEXT | Required, with a nonblank check. |
+| `comments` | TEXT | Required original feedback, trimmed at the edges and checked for nonblank text. |
+| `sentiment` | TEXT | Required. CHECK admits Positive, Neutral or Negative. |
+| `urgency` | TEXT | Required. CHECK admits Low, Medium or High. |
+| `topics` | TEXT | Required JSON text. SQLite checks for a valid non-empty array. Python validates its labels and uniqueness. |
+| `suggested_action` | TEXT | Required, nonblank, at most 200 characters. |
+| `submitted_at` | TEXT | Required, nonblank. Defaults to SQLite’s CURRENT_TIMESTAMP in UTC. |
+| `rating` | INTEGER | Nullable. A supplied value must be stored as an integer from 1 through 5. |
+
+`create_table()` initializes storage and can add the nullable rating to an earlier nine-column table. `add_feedback()` uses SQL placeholders and supplies values separately, so text containing an apostrophe remains data. The connection commits on success, rolls back on failure and closes after each operation. On retrieval, JSON topic text becomes a Python list. Records sort by timestamp and then ID, both descending. For sample loading only, a transaction checks event, optional name and comment before inserting. Repeating or concurrently running the loader preserves existing rows.
+
+## 9. Sentiment analysis methodology
+
+The default analyzer is a **deterministic rule-based simulation**. It uses hand-written English rules. No trained machine learning model participates in mock mode.
+
+1. **Prepare the text.** Lowercase a working copy, normalize common contractions and whitespace, and split at punctuation and contrast words. When “and” introduces a new topic after an opinion, evaluate the parts separately. Skip clauses beginning with recognized instruction-like commands.
+2. **Detect opinion.** Look for whole words and phrases expressing praise or criticism. A local negation can reverse a cue: “not helpful” is negative and “not bad” is positive. Praise alone yields Positive, criticism alone yields Negative, and both or neither yield Neutral.
+3. **Extract topics.** Collect distinct matches in the defined topic order. Use General alone when no specific topic matches.
+4. **Assess urgency and select an action.** A recognized safety concern or equipment failure earns High. A concrete difficulty such as rushed pacing earns Medium. Routine observations and mild criticism can remain Low. The highest-priority issue supplies the action. Praise can yield an action to retain a strength. Unclear feedback prompts a request for one specific observation.
+
+**Validation.** Event and comment must be nonblank strings. Short meaningful comments are accepted. The optional rating must be a whole number from 1 to 5, and a blank name becomes NULL. The runtime accepts a dictionary or parses a JSON object, rejecting malformed JSON and repeated keys. It checks the following contract in Python and trims the action before checking its length.
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sentiment",
+    "urgency",
+    "topics",
+    "suggested_action"
+  ],
+  "properties": {
+    "sentiment": {
+      "enum": [
+        "Positive",
+        "Neutral",
+        "Negative"
+      ]
+    },
+    "urgency": {
+      "enum": [
+        "Low",
+        "Medium",
+        "High"
+      ]
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "Content",
+          "Speaker",
+          "Venue",
+          "Equipment",
+          "Timing",
+          "Organisation",
+          "General"
+        ]
+      },
+      "if": {
+        "contains": {
+          "const": "General"
+        }
+      },
+      "then": {
+        "maxItems": 1
+      }
+    },
+    "suggested_action": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    }
+  }
+}
+```
+
+**Observed example.** The Electronics Lab sample reports poor equipment and three failed computers. Its mock analysis was:
+
+```json
+{
+  "sentiment": "Negative",
+  "urgency": "High",
+  "topics": [
+    "Equipment"
+  ],
+  "suggested_action": "Arrange a check of the faulty equipment before it is used again."
+}
+```
+
+**Optional API.** `ANALYSIS_MODE` defaults to `mock`. For a confirmed OpenAI-compatible Chat Completions endpoint, `api` uses `LLM_BASE_URL`, `LLM_MODEL` and, when required, `LLM_API_KEY`. The adapter sends the project system prompt and the student comment in separate message roles and validates the returned content. [System prompt](SYSTEM_PROMPT.md)
+
+## 10. AI-assisted development process
+
+| Order | Prompt and outcome |
+| --- | --- |
+| 1 | Requirement analysis established the problem, user stories, acceptance checks and assessment scope. |
+| 2 | Architecture and system prompt design defined the three layers, optional rating, mixed-feedback policy and four-field output contract. |
+| 3 | Database implementation added SQLite constraints and dashboard queries. A separate database-testing prompt then established isolated persistence tests. |
+| 4 | Analyzer development implemented offline rules and the optional API adapter. A manual mixed-topic check exposed an action aimed at a praised venue instead of criticised organisation. The clause rule was revised and a regression test was added. |
+| 5 | Application development connected submission, validation, storage and reporting in Streamlit. |
+| 6 | Sample generation and final testing added 15 reproducible cases, duplicate prevention and a seeded dashboard test. |
+| 7 | Final reporting reconciled the earlier design notes with the implementation and reran the complete suite. |
+
+The complete development prompts are recorded chronologically. [Prompt history](PROMPTS.md)
+
+## 11. Application screenshots
+
+The project’s `screenshots/` directory contained **zero image files** at report preparation. The assessment still requires visual evidence of the running application, a saved or reloaded record, structured output with topics and urgency, the sentiment dashboard, and a validation error or an ambiguous response. Figure 1 documents the architecture. Automated results below provide behavioral evidence.
+
+## 12. Testing performed
+
+**Final run.** The project virtual environment executed `python -B -m pytest -q -p no:cacheprovider`. Result: **93 passed in 14.85 seconds**. The suite covers SQLite constraints and persistence, input and output validation, all sentiment and urgency categories, anonymous and unrated feedback, simulated API errors, duplicate prevention and dashboard calculations. Database tests redirect storage to temporary files. [Automated tests](test_app.py)
+
+**Fifteen feedback cases.** A separate read-only script submitted each full seed comment to `analyze_feedback` in explicit mock mode and compared sentiment, urgency and the ordered topic list with expected values. The long comment is excerpted in the table. [Full inputs](seed_data.py)
+
+| Case | Fictional event and input | Expected sentiment / urgency / topics | Actual sentiment / urgency / topics | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Python Workshop — The workshop content was excellent. I used the examples to write my first loop. | Positive / Low / Content | Positive / Low / Content | Pass |
+| 2 | Robotics Talk — The speaker was helpful when I asked how the wheels stayed in sync. | Positive / Low / Speaker | Positive / Low / Speaker | Pass |
+| 3 | Campus Design Forum — I enjoyed the comfortable seating in the venue during the panel. | Positive / Low / Venue | Positive / Low / Venue | Pass |
+| 4 | Student Research Fair — The event was well organised. Registration took less than a minute. | Positive / Low / Organisation | Positive / Low / Organisation | Pass |
+| 5 | Poetry Evening — Excellent! | Positive / Low / General | Positive / Low / General | Pass |
+| 6 | Film Discussion — It was OK. | Neutral / Low / General | Neutral / Low / General | Pass |
+| 7 | Astronomy Meetup — We met in the hall on Tuesday and counted six telescopes. | Neutral / Low / Venue | Neutral / Low / Venue | Pass |
+| 8 | Design Critique — I am still deciding what to make of it. | Neutral / Low / General | Neutral / Low / General | Pass |
+| 9 | Electronics Lab — The lab equipment was poor. Three computers failed before we could finish. | Negative / High / Equipment | Negative / High / Equipment | Pass |
+| 10 | Data Visualisation Talk — The presentation pace was too fast for me to copy the chart settings. | Negative / Medium / Timing | Negative / Medium / Timing | Pass |
+| 11 | Debate Final — The venue was overcrowded. Our group had to stand for the final round. | Negative / Medium / Venue | Negative / Medium / Venue | Pass |
+| 12 | Careers Panel — The start was delayed and the schedule left ten minutes for questions. | Negative / Medium / Timing | Negative / Medium / Timing | Pass |
+| 13 | Coding Clinic — The examples were excellent, but the presenter rushed the last exercise. | Neutral / Medium / Content, Speaker, Timing | Neutral / Medium / Content, Speaker, Timing | Pass |
+| 14 | Library Induction — The handout was not helpful when I tried to find the course materials. | Negative / Low / Content | Negative / Low / Content | Pass |
+| 15 | Mapping Workshop — Our group spent the morning mapping the route between the library and the sports hall. […] | Positive / Low / Content, Speaker, Venue | Positive / Low / Content, Speaker, Venue | Pass |
+
+**Aggregate check.** The isolated 15-record sample produced 6 Positive, 4 Neutral and 5 Negative results. Urgency counts were 10 Low, 4 Medium and 1 High. Twelve supplied ratings totalled 41, giving a dashboard average of 3.4/5. Three submissions were anonymous and three were unrated. A read-only query of the project database found 23 rows, including 8 earlier submissions. Its sentiment counts were 9 Positive, 6 Neutral and 8 Negative.
+
+**Earlier checks.** The development record documents a human-selected mixed-topic example exercised from the command line, plus automated Streamlit form and navigation checks. A localhost server check downloaded a filtered CSV and verified its one matching row. Earlier database smoke checks exercised an older schema and direct constraint failures. Those observations are retained in the development notes below.
+
+**Outstanding verification.** Browser appearance at assessment screen size, keyboard-only navigation, screenshot capture and live instructor endpoint connectivity remain unverified. The suite simulates API responses and errors. Fifteen authored examples do not establish accuracy on unseen student feedback.
+
+## 13. Security and error handling
+
+The assessment uses fictional submissions. Only the comment enters the API request. The system message instructs the model to treat comment text as untrusted input. The application checks every returned field before saving and presents comments in Streamlit table cells. The CSV exporter prefixes formula-like user text with an apostrophe. Parameterized SQL binds all submitted values. Credentials come from environment settings. The adapter sets connection and read timeouts, disables redirects and handles denied access, connection failures and unusable responses. The interface offers an explicit mock-mode retry and keeps service details out of displayed errors.
+
+## 14. Limitations and future improvements
+
+The mock vocabulary is English-specific. Sarcasm, indirect references and negation beyond a short clause can change the intended meaning. Faculty can inspect the original comment before acting. A useful evaluation would have reviewers independently label a larger fictional dataset and compare agreement by sentiment and urgency. A second improvement would persist the producing mode with each row: the current receipt shows the mode, while the database schema has no mode field. A live endpoint trial could assess JSON compliance and response quality under the instructor’s actual configuration.
+
+## 15. Learning outcomes
+
+The project demonstrates how to translate a business requirement into testable rules. The mixed equipment example shows why sentiment and urgency need separate fields. The SQLite work illustrates how nullable ratings affect averages and how transactions protect repeatable data loads. Comparing a generated recommendation with the original comment exposed an error that schema validation alone could not detect. These examples provide concrete material for explaining requirements, implementation decisions and verification during the viva.
+
+## 16. Conclusion
+
+The application supports a complete local assessment workflow from a student comment to a saved, reviewable recommendation. The 15-case demonstration exercises all seven topic labels and all urgency levels. Faculty can locate the single High-urgency sample directly and read the equipment complaint behind it. The offline workflow and database behavior are covered by repeatable tests. Screenshot evidence and live API evaluation are outstanding.
+
+---
+
+<details>
+<summary>Appendix. Original development notes, acceptance criteria, implementation plan and phase-by-phase test evidence</summary>
+
+The notes below preserve the decisions and observations made during development. Earlier proposals document the design at that stage. Sections 1–16 above describe the final implementation.
+
 # Student Feedback Sentiment Analyzer — Requirement Analysis
 
 **Assessment stage:** Requirement analysis, step 1 of 7. The primary source is the instructor’s `REQUIREMENTS.md` in the assessment repository. That folder contains a Git repository, a virtual environment and a project scaffold. The application, analyzer, database, seed-data and test Python files were empty at inspection. The features and checks below are planned work.
@@ -352,3 +602,5 @@ From the repository root in PowerShell:
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
+
+</details>

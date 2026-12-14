@@ -852,3 +852,282 @@ Preserve all previous prompt history.
 Do not commit or push anything to GitHub.
 Keep the code simple and understandable for my college viva.
 After completing the task, list all modified files, report the actual test results and provide the commands to load sample data and run the application.
+
+## Codex Prompt 7 - Final Project Report
+
+Act as a senior software engineer and academic technical report writer.
+Review my complete Student Feedback Sentiment Analyzer project, including:
+- REQUIREMENTS.md
+- SYSTEM_PROMPT.md
+- PROJECT_REPORT.md
+- PROMPTS.md
+- app.py
+- analyzer.py
+- database.py
+- seed_data.py
+- test_app.py
+- requirements.txt
+- .env.example
+- screenshots directory
+Prepare the final academic project report by completing and improving PROJECT_REPORT.md.
+Include the following sections:
+1. COVER PAGE
+  - Project title
+  - AI-Assisted Software Engineering Assessment
+  - Student name, USN, branch and semester placeholders
+  - Technology stack
+2. ABSTRACT
+  - Brief description of the problem, solution and results.
+3. PROBLEM STATEMENT
+  - Based strictly on the original assessment requirements.
+4. PROJECT OBJECTIVES
+5. FEATURES IMPLEMENTED
+  - Feedback submission
+  - Sentiment classification
+  - Topic extraction
+  - Urgency classification
+  - Suggested action generation
+  - SQLite storage
+  - Feedback records
+  - Dashboard
+  - Input and output validation
+  - Mock mode and API configuration
+6. TECHNOLOGY STACK
+  - Explain the purpose of each technology.
+7. APPLICATION ARCHITECTURE AND WORKFLOW
+  - Include a clear architecture diagram and explain the data flow.
+8. DATABASE DESIGN
+  - Database name, table name, columns, data types and constraints.
+  - Explain data storage, retrieval and parameterized SQL queries.
+9. SENTIMENT ANALYSIS METHODOLOGY
+  - Explain the actual rule-based mock algorithm.
+  - Explain sentiment, urgency, topic extraction and suggested actions.
+  - Include the structured JSON schema and an example.
+  - Explain input and output validation.
+10. AI-ASSISTED DEVELOPMENT PROCESS
+  - Explain the development phases.
+  - Include the actual prompts used in chronological order or reference the complete PROMPTS.md file.
+11. APPLICATION SCREENSHOTS
+  - Inspect the actual screenshots directory.
+  - Embed relevant existing screenshots using relative Markdown image paths.
+  - Give each screenshot a figure number and meaningful caption.
+  - Do not invent or reference nonexistent screenshots.
+12. TESTING PERFORMED
+  - Explain automated and manual testing.
+  - Include at least 15 feedback test cases.
+  - Include expected results, actual results and status.
+  - Run the automated tests and record the actual results.
+  - Clearly identify tests that have not been performed.
+13. SECURITY AND ERROR HANDLING
+14. LIMITATIONS AND FUTURE IMPROVEMENTS
+15. LEARNING OUTCOMES
+16. CONCLUSION
+Use simple academic English and professional formatting.
+Describe only features that actually exist in the code.
+Clearly explain that mock mode is a rule-based simulation and not a trained machine learning model.
+Do not claim external API connectivity has been tested unless it has actually been verified.
+Do not fabricate student details, screenshots, test results or project features.
+Preserve all useful existing documentation.
+Append this exact prompt to PROMPTS.md under Codex Prompt 7 - Final Project Report.
+Do not modify working Python application files.
+Do not commit or push anything to GitHub.
+After completing the report, summarise its contents and identify any missing information or screenshot evidence.
+
+## Codex Prompt 8 - README Documentation
+
+Act as a professional software documentation writer.
+
+
+
+Inspect the actual Student Feedback Sentiment Analyzer project files and create a complete, professional README.md.
+
+
+
+Include:
+
+1. Project title and description.
+2. Problem statement.
+3. Project objectives.
+4. Features implemented.
+5. Technology stack.
+6. Application architecture.
+7. Project folder structure.
+8. Database schema.
+9. Prerequisites.
+10. Windows installation instructions.
+11. Python virtual environment creation and activation.
+12. Dependency installation using requirements.txt.
+13. Instructions to launch the Streamlit application.
+14. Instructions to generate sample data using seed_data.py.
+15. Instructions to execute automated tests using pytest.
+16. Instructions for using the application.
+17. Mock mode explanation.
+18. Optional instructor-provided API configuration using environment variables.
+19. Actual application screenshots embedded using relative Markdown paths.
+20. Security precautions.
+21. Limitations and future improvements.
+22. AI tools used during development.
+23. References to PROJECT_REPORT.md, PROMPTS.md and SYSTEM_PROMPT.md.
+
+Include commands that a beginner can copy and execute.
+
+
+
+Provide both Windows CMD and PowerShell virtual environment activation instructions.
+
+
+
+Ensure the application can be launched using the virtual environment Python interpreter without requiring activation.
+
+
+
+Ensure the evaluator can recreate the SQLite database and fictional sample data.
+
+
+
+Do not expose API keys or sensitive information.
+
+
+
+Do not invent features, test results or screenshots.
+
+
+
+Append this exact prompt to PROMPTS.md under Codex Prompt 8 - README Documentation.
+
+
+
+Preserve previous prompt history.
+
+
+
+Do not modify working Python source files.
+
+
+
+Do not commit or push anything to GitHub.
+
+
+
+After completing the task, explain how an evaluator can download, install and run my project.
+
+## Codex Prompt 9 - Final Assessment Compliance Review
+
+Act as a senior software engineer and college project evaluator.
+
+
+
+Review my complete Student Feedback Sentiment Analyzer project against REQUIREMENTS.md and its original 100-mark evaluation criteria.
+
+
+
+Check the following categories:
+
+1. Prompt Engineering - 25 marks.
+2. Database Design - 15 marks.
+3. Working Application - 30 marks.
+4. Documentation - 20 marks.
+5. Screenshot Evidence - 10 marks.
+
+For each assessment requirement, identify:
+
+- Requirement.
+- Implementation status.
+- Supporting file or screenshot.
+- Missing evidence.
+- Required improvements, if any.
+
+Review PROMPTS.md and ensure the existing development prompts are organised chronologically.
+
+
+
+Do not invent missing historical prompts. Identify missing prompts so that I can retrieve them from the actual chat history.
+
+
+
+Verify that PROJECT_REPORT.md and README.md accurately describe the implemented application.
+
+
+
+Verify that screenshot references point to actual files.
+
+
+
+Check that .gitignore prevents API keys, .env files, virtual environments and local databases from being uploaded.
+
+
+
+Run the final automated test suite and report the actual results.
+
+
+
+Create a SUBMISSION_CHECKLIST.md file containing the assessment compliance checklist and any remaining tasks.
+
+
+
+Append this exact prompt to PROMPTS.md under Codex Prompt 9 - Final Assessment Compliance Review.
+
+
+
+Do not modify working application functionality unless a critical issue is found and explained first.
+
+
+
+Do not commit or push anything to GitHub.
+
+
+
+Provide a realistic assessment of project completeness based on actual evidence rather than automatically awarding full marks.
+
+## Codex Prompt 10 - Final Submission Verification
+
+Act as a senior software engineer and release management specialist.
+
+
+
+Review my complete Student Feedback Sentiment Analyzer project before final college submission.
+
+
+
+Perform the following tasks:
+
+1. Verify all mandatory requirements against REQUIREMENTS.md.
+2. Check that all required source files are present and functional.
+3. Verify requirements.txt and README.md installation instructions.
+4. Run the complete automated test suite using the existing virtual environment.
+5. Verify that at least 15 fictional feedback comments have been tested.
+6. Check that mock mode works without an external API.
+7. Verify that all screenshot references in the documentation point to actual files.
+8. Review PROMPTS.md for completeness and chronological order.
+9. Check that the project report contains all required assessment sections.
+10. Inspect Git status and commit history.
+11. Check tracked files and Git history for accidentally committed API keys, passwords, environment files or other sensitive information.
+12. Verify that .gitignore excludes the virtual environment, local database, cache files and secret configuration.
+13. Confirm that seed_data.py can recreate the fictional sample records.
+14. Update SUBMISSION_CHECKLIST.md with actual verification results.
+
+Do not print any sensitive credentials.
+
+
+
+Do not fabricate test results or missing evidence.
+
+
+
+Do not delete existing database records or rewrite Git history.
+
+
+
+Do not unnecessarily modify working application code.
+
+
+
+Append this exact prompt to PROMPTS.md under Codex Prompt 10 - Final Submission Verification.
+
+
+
+Do not push anything to GitHub yet.
+
+
+
+Provide a final summary of completed requirements, remaining issues, actual test results and files ready for submission.
