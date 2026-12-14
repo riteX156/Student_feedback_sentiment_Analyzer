@@ -318,3 +318,37 @@ Run the app from the assessment repository with `.\.venv\Scripts\python.exe -m s
 | Headless localhost Streamlit server using a separate temporary database | Submitted two fictional records, navigated to Dashboard and View Records, filtered by event, downloaded the CSV over HTTP and confirmed it contained exactly the one matching record. The verification server was stopped afterward. |
 
 Browser appearance at the assessment display size, keyboard interaction, screenshots and live instructor API connectivity still require manual verification. The automated tests used temporary databases. No assessment screenshots were generated.
+
+## 13. Sample generation and final testing
+
+The loader contains 15 fictional comments from 15 college events, including three anonymous submissions and three unrated responses. The examples include praise, factual observations, criticism, a mixed opinion, an ambiguous comment, negation, a one-word response and a detailed workshop account. Each sample stores only event, student name, rating and comment in the script. The loader cleans the form, explicitly calls `analyze_feedback` in offline mock mode, validates the four returned fields, then calls `database.add_feedback`. It prints the mode and inserted, skipped and total counts.
+
+For sample loading, the insert function checks the event, optional student name and comment together inside a SQLite write transaction. A matching row is skipped even if its earlier rating or analysis differs. Two concurrent loaders therefore cannot insert the same sample twice. The ordinary student form continues to accept independent submissions. Each insert commits separately, so rerunning after interruption fills in the missing samples.
+
+### Test cases and observed results
+
+The complete suite ran under the project virtual environment with temporary SQLite databases. **93 tests passed in 11.94 seconds**. Five new tests cover the sample dataset, restarting with existing data, malformed analyzer output, concurrent loaders and the running dashboard.
+
+| Test input | Expected result | Actual result | Status |
+| --- | --- | --- | --- |
+| 15 samples with API mode configured, key removed and HTTP requests blocked | Loader uses mock mode and saves every validated result | 15 inserted. All stored analysis fields matched independent calls to the mock analyzer. All seven topic labels appeared. | Pass |
+| “Excellent!”, the factual telescope comment, the ambiguous design critique and the long mapping account | Positive, Neutral, Neutral and Positive respectively | All four returned the expected sentiment with Low urgency. | Pass |
+| Praise for examples plus criticism of rushed delivery | Neutral, Medium, multiple topics | Neutral, Medium, Content/Speaker/Timing. | Pass |
+| Lab computers failed, start delayed, handout “not helpful” | Negative feedback with High, Medium and Low urgency respectively | All three combinations observed. | Pass |
+| Blank event or comments, invalid rating, missing result fields, invalid topics or malformed JSON | Reject invalid values before saving | Existing validation tests passed. A seeder receiving an incomplete analysis raised ValueError and saved zero rows. | Pass |
+| Optional name and rating | Preserve anonymous and unrated responses | Both NULL cases were present. Three anonymous and three unrated samples are defined. | Pass |
+| Existing database with one unrelated row and one matching anonymous sample | Insert 14, preserve both originals and skip all samples on retry | First run returned 14 inserted, 1 skipped, total 16. Second returned 0 inserted, 15 skipped, total 16. Full row comparisons passed. | Pass |
+| Two simultaneous loaders on an empty database | One stored copy of each sample | 15 combined inserts, 15 combined skips, 15 final rows. | Pass |
+| Reopen the sample database and navigate to Dashboard in Streamlit AppTest | 15 responses, counts 6 Positive / 4 Neutral / 5 Negative, one High-urgency event, rating 41/12 displayed as 3.4 | All six cards matched. All topic counts matched. Electronics Lab appeared as the only High-urgency event. | Pass |
+
+The project database was loaded separately after testing. It started with 8 records. The first run inserted 15 and skipped 0, bringing the total to 23. The second inserted 0 and skipped 15. All fields of the 8 original records were compared before and after and matched. The dashboard figures in the test table describe the isolated sample-only database.
+
+The deterministic English rules can miss sarcasm or unfamiliar wording. These results cover offline analysis, simulated API behavior and an in-process Streamlit dashboard. Live instructor API connectivity and browser screenshots remain unverified.
+
+From the repository root in PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe seed_data.py
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```

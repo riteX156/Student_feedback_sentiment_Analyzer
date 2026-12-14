@@ -753,3 +753,102 @@ After completing the task:
 3. Report actual test results.
 4. Give me the command to launch the application.
 5. Explain the important sections of app.py in simple language.
+
+## Codex Prompt 6 - Sample Data Generation and Final Testing
+
+Act as a senior Python developer and software quality assurance engineer.
+
+
+
+Review my existing Student Feedback Sentiment Analyzer project, including REQUIREMENTS.md, SYSTEM_PROMPT.md, app.py, analyzer.py, database.py and test_app.py.
+
+
+
+Complete the sample data generation and final testing phase.
+
+### 1. Sample Data Generation
+
+Implement seed_data.py containing 15 fictional student feedback records covering:
+
+- Excellent workshop content.
+- Helpful speaker.
+- Comfortable venue.
+- Well-organised event.
+- Positive short feedback.
+- Neutral feedback.
+- Factual feedback.
+- Ambiguous feedback.
+- Poor lab equipment.
+- Fast presentation pace.
+- Overcrowded venue.
+- Delayed event.
+- Mixed positive and negative feedback.
+- Negative feedback containing negation.
+- Long and detailed feedback.
+
+Use fictional student names and different college events.
+
+
+
+Include optional anonymous feedback and unrated responses.
+
+
+
+Use the existing analyze_feedback() function to generate sentiment, urgency, topics and suggested actions. Do not hard-code analysis results.
+
+
+
+Validate every generated result before saving it using the existing database functions.
+
+
+
+Use clearly labelled mock mode for sample data generation without requiring an API key.
+
+
+
+Prevent duplicate sample records if seed_data.py is executed multiple times.
+
+
+
+Do not delete, overwrite or modify existing feedback records.
+
+
+
+Display the number of records inserted, skipped and total records available.
+
+### 2. Final Testing
+
+Preserve all existing tests and add missing tests to cover:
+
+- All three sentiment categories.
+- All three
+
+**Continuation supplied by the participant**
+
+2. Final Testing
+Preserve all existing tests and add missing tests to cover:
+- All three sentiment categories.
+- All three urgency levels.
+- Multiple topic extraction.
+- Short and long feedback.
+- Ambiguous and mixed feedback.
+- Invalid input rejection.
+- Invalid structured output rejection.
+- Optional student name and rating.
+- Database persistence.
+- Correct dashboard calculations.
+- Duplicate sample data prevention.
+- Mock mode without an API key.
+Use temporary databases for automated testing.
+Run the complete pytest test suite using the existing virtual environment.
+Fix genuine issues without removing existing working features.
+Report actual test results and any remaining limitations.
+3. Documentation
+Update PROJECT_REPORT.md with the sample data methodology and actual testing results.
+Add a test case table containing test input, expected result, actual result and status.
+Do not invent test results or screenshots.
+Append this exact prompt to PROMPTS.md under Codex Prompt 6 - Sample Data Generation and Final Testing.
+Preserve all previous prompt history.
+Do not commit or push anything to GitHub.
+Keep the code simple and understandable for my college viva.
+After completing the task, list all modified files, report the actual test results and provide the commands to load sample data and run the application.

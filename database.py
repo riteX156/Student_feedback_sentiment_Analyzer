@@ -78,8 +78,10 @@ def add_feedback(
     suggested_action: str,
     student_name: str | None = None,
     rating: int | None = None,
-) -> int:
-    """Validate and save one submission, returning its generated feedback ID."""
+    *,
+    skip_existing: bool = False,
+) -> int | None:
+    """Save one submission. Return None only when a requested duplicate check finds it."""
     event_name = _required_text(event_name, "Event name")
     comments = _required_text(comments, "Comments")
     suggested_action = _required_text(suggested_action, "Suggested action")
@@ -105,6 +107,16 @@ def add_feedback(
         raise ValueError("Rating must be an integer from 1 to 5 or None.")
 
     with _connection() as connection:
+        if skip_existing:
+            # Serialize the check and insert across simultaneous seed runs.
+            connection.execute("BEGIN IMMEDIATE")
+            match = connection.execute(
+                """SELECT 1 FROM feedback WHERE event_name = ? AND student_name IS ?
+                   AND comments = ? LIMIT 1""",
+                (event_name, student_name, comments),
+            ).fetchone()
+            if match is not None:
+                return None
         cursor = connection.execute(
             """INSERT INTO feedback
                (event_name, comments, sentiment, urgency, topics, suggested_action, student_name, rating)

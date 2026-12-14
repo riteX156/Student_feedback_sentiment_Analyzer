@@ -337,3 +337,81 @@ def test_action_targets_the_criticised_topic(offline, comment, urgency, action_w
 
 def test_worked_well_is_praise(offline):
     assert offline("The projector worked well.")["sentiment"] == "Positive"
+
+
+def test_seed_sample_coverage(db_path, monkeypatch):
+    import seed_data
+
+    # A live-mode configuration must never send seed comments to a service.
+    monkeypatch.setenv("ANALYSIS_MODE", "api")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(analyzer.requests, "post", lambda *a, **kw: pytest.fail("Unexpected API call"))
+    assert seed_data.seed_feedback() == (15, 0, 15)
+    rows = database.get_all_feedback()
+    assert {row["sentiment"] for row in rows} == set(database.SENTIMENTS)
+    assert {row["urgency"] for row in rows} == set(database.URGENCIES)
+    assert {topic for row in rows for topic in row["topics"]} == set(database.TOPICS)
+    assert any(row["student_name"] is None for row in rows)
+    assert any(row["rating"] is None for row in rows)
+    for row in rows:
+        expected = analyzer.analyze_feedback(row["comments"], mode="mock")
+        assert {field: row[field] for field in expected} == expected
+
+
+def test_seed_resumes_and_preserves_existing_rows(submit):
+    import seed_data
+
+    submit()
+    event, name, rating, comment = next(row for row in seed_data.SAMPLES if row[1] is None)
+    database.add_feedback(event, comment, "Neutral", "Low", ["General"], "Request details.",
+                          student_name=name, rating=rating)
+    original = database.get_all_feedback()
+    assert seed_data.seed_feedback() == (14, 1, 16)
+    after = database.get_all_feedback()
+    assert after[-2:] == original
+    assert seed_data.seed_feedback() == (0, 15, 16)
+    assert database.get_all_feedback() == after
+
+
+def test_seed_rejects_malformed_result(db_path, monkeypatch):
+    import seed_data
+
+    monkeypatch.setattr(analyzer, "analyze_feedback", lambda *a, **kw: {"sentiment": "Positive"})
+    with pytest.raises(ValueError):
+        seed_data.seed_feedback()
+    assert database.get_total_feedback() == 0
+
+
+def test_simultaneous_seed_runs_insert_each_sample_once(db_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import seed_data
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(seed_data.seed_feedback) for _ in range(2)]
+        counts = [future.result() for future in futures]
+    assert sum(inserted for inserted, _, _ in counts) == 15
+    assert sum(skipped for _, skipped, _ in counts) == 15
+    assert database.get_total_feedback() == 15
+
+
+def test_seeded_dashboard_reads_persisted_feedback(db_path, monkeypatch):
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    import seed_data
+
+    monkeypatch.setenv("ANALYSIS_MODE", "mock")
+    seed_data.seed_feedback()
+    # Read from a new connection, as the dashboard does after an app restart.
+    with closing(sqlite3.connect(db_path)) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM feedback").fetchone() == (15,)
+    app = AppTest.from_file(str(Path(__file__).with_name("app.py")), default_timeout=30).run()
+    app.radio(key="page").set_value("Dashboard").run()
+    assert not app.exception
+    assert {metric.label: metric.value for metric in app.metric} == {
+        "Total responses": "15", "Positive": "6", "Neutral": "4", "Negative": "5",
+        "High urgency": "1", "Average rating": "3.4 / 5",
+    }
+    topics = app.dataframe[0].value.set_index("Topic")["Responses"].to_dict()
+    assert topics == {"Content": 4, "Speaker": 3, "Venue": 4, "Organisation": 1,
+                      "General": 3, "Equipment": 1, "Timing": 3}
+    assert app.dataframe[1].value["Event"].tolist() == ["Electronics Lab"]
