@@ -556,3 +556,200 @@ Do not commit or push anything to GitHub.
 
 
 After completing the task, explain the important functions, list the modified files and provide the commands required for manual verification.
+
+## Codex Prompt 5 - Streamlit Application Development
+
+Act as a senior Python developer, Streamlit developer and UI/UX designer.
+
+Read the existing project files:
+
+- REQUIREMENTS.md
+- SYSTEM_PROMPT.md
+- PROJECT_REPORT.md
+- database.py
+- analyzer.py
+- test_app.py
+- PROMPTS.md
+
+Develop the complete Streamlit application in app.py for my Student Feedback Sentiment Analyzer assessment.
+
+Reuse the existing database and analyzer functions. Inspect their actual function signatures and return values before integrating them. Do not unnecessarily rewrite working backend code.
+
+## 1. APPLICATION DESIGN
+
+Create a clean, professional and responsive Streamlit application.
+
+Use:
+
+- Wide page layout.
+- Clear application title.
+- Consistent headings and spacing.
+- Sidebar navigation.
+- Metric cards.
+- Appropriate colours for sentiment and urgency.
+- Readable tables and charts.
+- Clear success, warning and error messages.
+
+Display the current analysis mode prominently.
+
+Clearly label mock mode as an offline rule-based simulation, not an actual LLM.
+
+## 2. PAGE 1 — SUBMIT FEEDBACK
+
+Create a Streamlit form containing:
+
+- Student name (optional).
+- Event name (required).
+- Feedback comments (required).
+- Optional rating from 1 to 5, with a Not Rated option.
+- Analyze and Save Feedback button.
+
+On submission:
+
+1. Validate all input fields.
+2. Send comments to analyzer.py.
+3. Validate the generated structured output.
+4. Store valid results using database.py.
+5. Display a success message with the saved feedback ID.
+
+Display the structured analysis results prominently:
+
+- Sentiment.
+- Urgency.
+- Extracted topics.
+- Suggested action.
+
+Use green for Positive, amber or grey for Neutral and red for Negative.
+
+Clearly highlight High urgency feedback.
+
+Also provide an expandable section displaying the structured JSON output.
+
+Do not save invalid inputs or malformed analysis results.
+
+Prevent unintended duplicate insertion caused by Streamlit reruns.
+
+## 3. PAGE 2 — VIEW RECORDS
+
+Retrieve and display all stored feedback records.
+
+Include:
+
+- Feedback ID.
+- Student name or Anonymous.
+- Event name.
+- Original comments.
+- Sentiment.
+- Urgency.
+- Topics.
+- Suggested action.
+- Rating.
+- Submission timestamp.
+
+Provide simple filters for:
+
+- Event name.
+- Sentiment.
+- Urgency.
+
+Include a search option if it can be implemented simply.
+
+Display the latest records first.
+
+Provide a CSV download option for filtered feedback records.
+
+Handle empty records and filters with no matching results gracefully.
+
+## 4. PAGE 3 — DASHBOARD
+
+Create a professional dashboard containing:
+
+- Total feedback responses.
+- Positive feedback count.
+- Neutral feedback count.
+- Negative feedback count.
+- Average rating, if ratings are available.
+- High urgency feedback count.
+
+Create a sentiment distribution bar chart using Streamlit or Pandas.
+
+Display topic-wise feedback counts and a high-urgency feedback table containing event name, original comments and suggested action.
+
+Calculate all statistics from actual SQLite records.
+
+Do not hard-code dashboard values.
+
+Ensure the dashboard updates after feedback submission.
+
+Handle an empty database without errors, division by zero or misleading statistics.
+
+## 5. ERROR HANDLING AND SECURITY
+
+- Reject blank event names.
+- Reject empty and whitespace-only comments.
+- Accept short meaningful feedback.
+- Allow anonymous feedback.
+- Handle database errors gracefully.
+- Handle API failures without exposing sensitive information.
+- Never display API keys.
+- Never silently switch API analysis to mock mode.
+- Allow a clearly identified mock mode when appropriate.
+- Do not render untrusted student feedback as unsafe HTML.
+
+## 6. CODE QUALITY
+
+Keep the application beginner-friendly and suitable for my college viva.
+
+Use readable function names, simple logic, short comments and docstrings.
+
+Avoid unnecessary frameworks and additional dependencies.
+
+Use the existing virtual environment and installed libraries.
+
+Preserve all existing database and analyzer functionality.
+
+## 7. TESTING
+
+Run all existing automated tests.
+
+Perform an application smoke test using the Streamlit testing framework if available.
+
+Verify:
+
+- Application startup.
+- Successful feedback submission.
+- Sentiment, urgency and topic display.
+- Successful database storage.
+- Navigation between pages.
+- Correct dashboard statistics.
+- Invalid input handling.
+- Empty database handling.
+- Mock mode without an API key.
+
+Use a temporary database for automated tests.
+
+Report actual test results and distinguish automated tests from manual checks that I still need to perform.
+
+Fix genuine integration issues without unnecessarily rewriting the project.
+
+## 8. DOCUMENTATION
+
+Update PROJECT_REPORT.md with the implemented application features, user interface design and application workflow.
+
+Append this exact prompt to PROMPTS.md under Codex Prompt 5 - Streamlit Application Development.
+
+Preserve all previous prompt history and documentation.
+
+Do not generate fictional screenshots or claim unverified test results.
+
+Do not implement seed_data.py yet.
+
+Do not commit or push anything to GitHub.
+
+After completing the task:
+
+1. Summarise the implemented features.
+2. List all modified files.
+3. Report actual test results.
+4. Give me the command to launch the application.
+5. Explain the important sections of app.py in simple language.

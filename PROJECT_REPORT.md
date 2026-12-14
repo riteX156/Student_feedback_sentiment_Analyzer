@@ -289,3 +289,32 @@ $env:ANALYSIS_MODE = 'mock'
 .\.venv\Scripts\python.exe -B -c "import analyzer as a; print(a.MODE_LABELS[a.get_analysis_mode()]); print(a.analyze_feedback('Excellent content, but the lab computers failed.'))"
 .\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider
 ```
+
+## 12. Implemented Streamlit application
+
+Run the app from the assessment repository with `.\.venv\Scripts\python.exe -m streamlit run app.py`. The wide layout uses a shared sidebar for navigation and analysis mode. The main page repeats the selected mode in a text badge. A saved receipt also identifies the mode that produced that record, even if the selection later changes.
+
+| Page and entry function | Implemented behavior |
+| --- | --- |
+| Submit Feedback — `submit_feedback` | A single form collects event, optional student name, comments and an optional 1–5 rating. “Not Rated” saves a null rating. The submit button validates the form with `analyzer.validate_inputs`, analyzes only the comment, validates the four-field result and calls `database.add_feedback`. The returned ID is displayed after the insert succeeds. |
+| View Records — `view_records` | Reads saved rows newest first. Displays anonymous names, original comments, event, rating, timestamp, sentiment, urgency, topics, suggested action and feedback ID. Event, sentiment and urgency filters combine with a case-insensitive comment search. The table and CSV use the same matching rows. Empty results have dedicated messages. |
+| Dashboard — `dashboard` | Reads one SQLite snapshot per page run, so related cards, tables and the chart agree. Shows total responses, all three sentiment counts, High-urgency count and the average over rated responses. The topic table counts each topic mentioned per response. The urgency table shows the event, original comment and recommendation. An expandable table provides all records. |
+
+### Submission and display decisions
+
+- `main` opens or initializes the existing schema through `database.create_table`, displays the sidebar and dispatches the selected page. The selected mode is passed explicitly to the analyzer.
+- Only an explicit form submission reaches the insert. Session state retains a display-only receipt. `show_result` renders the sentiment, urgency, topics, suggested action and an expandable JSON object. Green, grey and red sentiment badges include text labels, and High urgency has a separate red badge.
+- A rejected form, unusable analysis or failed write produces an error. API failures prompt the student to check configuration or explicitly choose the offline simulation. The UI keeps service details and credentials out of error messages. Student comments use ordinary Streamlit table cells, and the action uses plain text.
+- `records_frame` formats the stored rows for display. `csv_download` exports the filtered rows and prefixes formula-like user text with an apostrophe for spreadsheet readers. The dashboard shows “No ratings yet” until a rating is available.
+
+### Verification performed
+
+| Method | Observed result |
+| --- | --- |
+| Full existing pytest suite in the project virtual environment | 88 passed in 3.44 seconds. |
+| Streamlit AppTest against a temporary SQLite database | All three pages opened. Blank fields were rejected. Anonymous feedback saved in mock mode without a key. A mixed equipment comment showed Neutral sentiment, High urgency, Speaker and Equipment topics, a practical action and structured JSON. A rerun preserved the saved receipt and row count. |
+| Dashboard and records scenarios in AppTest | Two saved responses produced one Positive, one Neutral, zero Negative and one High-urgency record. One rating of 5 and one unrated record yielded 5.0/5. The sentiment chart, topic counts, newest-first order, combined filters, search and no-match message were checked. |
+| Simulated error paths in AppTest | API failure stayed in API mode and hid the underlying exception. Malformed output and a database write failure saved zero additional rows. Explicit mock selection and a subsequent valid short comment produced a new receipt. |
+| Headless localhost Streamlit server using a separate temporary database | Submitted two fictional records, navigated to Dashboard and View Records, filtered by event, downloaded the CSV over HTTP and confirmed it contained exactly the one matching record. The verification server was stopped afterward. |
+
+Browser appearance at the assessment display size, keyboard interaction, screenshots and live instructor API connectivity still require manual verification. The automated tests used temporary databases. No assessment screenshots were generated.
